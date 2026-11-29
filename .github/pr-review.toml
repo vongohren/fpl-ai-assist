@@ -2,7 +2,7 @@
 # DEFAULT branch only (a PR's own copy is never consulted), under the fleet floor in
 # it-management deployments/pr-review/floor.conf, which can only add "needs a human".
 # Schema + meaning: it-management deployments/pr-review/app/README.md.
-mode = "observe"          # observe: check + COMMENT review only; Snorre merges
+mode = "gate"             # gate: approve enables auto-merge once CI + pr-review pass
 merge_method = "squash"   # fpl-ai-assist lands squash commits (#N)"
 settle_minutes = 5
 # No CI here. wait_for_ci holds only while a check has FAILED (pending never holds,
