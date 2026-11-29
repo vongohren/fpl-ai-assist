@@ -24,12 +24,25 @@ where the record lands, not where he is asked. See "The huddle project" below.
 |---|---|---|---|---|
 | **research** | next deadline ≤ 72h **and** previous GW's Outcome is on main (or deadline ≤ 24h) | agent, `briefs/research.md` | the community data (`community.mjs --put`), `gw<N>.md` with a `## Proposal`, PR `gw<N>`, **the proposal page** (`proposal-page.mjs --publish`, linked as visual `life/fpl-gw<N>-proposal`), memory `gw/gw<N>.md` pinned, a report, the ask, `proposals/gw<N>.json` last | tick adds it (`proposed`); agent → `working`, then → `needs_human` with the ask |
 | **proposed** | `proposals/gw<N>.json` exists | tick (and the attached research agent, for answers and comments) | ntfy, click opens item `gw<N>` on huddle (the page, the log and the ask); then hourly: compare `my-team` with the snapshot taken at research time and the proposal → `pending / partial / matched / diverged` | agent → `working` once the answer is taken in |
+| **refresh** | research ran before GW N-1's post-mortem landed (a short turnaround), and now: GW N-1's outcome PR is open or on main, or T ≤ 12h if it never comes (never inside 3h) | agent, `briefs/refresh.md` | the same deliverables re-decided on GW N-1's Learnings and the newer community data: `## Proposal` rewritten in place with a `### Refresh` block (what changed), page re-published, the ask replaced only if the call changed, `proposals/gw<N>.json` rewritten with `refreshed_at` last | agent → `working`, then back to `needs_human` if there is a new ask |
 | **lock** | deadline passed, picks public | agent, `briefs/lock.md` | `## Decision` under the Proposal, ledger row, flags re-aimed at the real decision, README line, memory updated, a report | tick → `working` if the ask is still open |
 | **post-mortem** | `events[N].finished && data_checked` (cache-busted), no 0-minute starter with empty `automatic_subs` | agent, `briefs/postmortem.md` | Outcome, `calibrate.mjs --put` (actuals, new `w`), flag outcomes, ledger, Learnings; PR `gw<N>-outcome`; **the outcome page** (`outcome-page.mjs --publish`, linked as visual `life/fpl-gw<N>-outcome`), memory updated, a report (`done` → `ready_for_review`) | tick → `resolved` when the Outcome is on main |
 
 The forward run reads the backward run: research for GW N waits for GW N-1's Outcome to
 land on `origin/main` (up to the 24h mark), and the brief tells the agent to treat the
 Adjustments as constraints.
+
+**A short turnaround does not skip that.** When GW N's 72h window opens while GW N-1 is still
+being played (GW13, a midweek round, opened with six GW12 games left), research runs at once
+and its brief says it is the first of two runs. The gameweek is then marked for a **refresh**
+(`refreshDue` in `tick.mjs`: research spawned before `postmortem[N-1].done`). Every tick in
+`proposed` checks it: the refresh agent is spawned the first time GW N-1's outcome PR is open
+(its Learnings exist on the branch; the merge waits for a human) or its Outcome is on main, and
+at the latest at T-12h (`FPL_LOOP_REFRESH_FALLBACK_H`), never inside T-3h
+(`FPL_LOOP_REFRESH_MIN_H`). While it waits, `events.jsonl` says `refresh-waiting` each hour
+with the fallback time, and `tick.sh --status` prints `refresh: {due, waits_for,
+fallback_at, ...}`. When the agent rewrites `proposals/gw<N>.json` with `refreshed_at`, the
+tick sends one `proposal` buzz: "forslaget er endret" or "forslaget står".
 
 ## The huddle project
 
@@ -137,6 +150,8 @@ not buzzed. Each call in `tick.mjs` carries a `kind`; only the kinds in
 
 | When | Kind | Sent? | Message |
 |---|---|---|---|
+| refreshed proposal landed | `proposal` | **yes** | "FPL GW13: forslaget er endret" (high) or "forslaget står" (default), summary, click opens the item. Only in a gameweek that needed a refresh |
+| refresh stuck three times | `alarm` | yes | "oppdateringen sitter fast" (high); the first proposal stands |
 | proposal landed | `proposal` | **yes** | "FPL GW5: forslag klart" (high), summary, click opens item `gw5` on huddle (the page, the log and the ask); the proposal visual, the shelf page or the PR when there is no item |
 | an agent produced nothing in 6h, three times | `alarm` | yes | "research / post-mortem sitter fast" (high) |
 | research for GW N held because GW N-1's outcome PR is open and unmerged | `alarm` | yes | "FPL GW6: forslaget venter på GW5" (high), click opens the outcome PR; ONCE per gameweek (`forward.<N>.held_buzzed`). Without the merge the proposal comes at T-24h instead of T-72h |
@@ -163,7 +178,7 @@ paragraph.
 ```
 state.json              phases per GW, attempts, deadline buzz sent, baseline team snapshot, auth marker
 events.jsonl            one line per decision the tick took (grep this first)
-briefs/gw5-research.md  the rendered brief the agent was told to read
+briefs/gw5-research.md  the rendered brief the agent was told to read (also -refresh, -lock, -postmortem)
 snapshots/gw5-team.json my-team at research time = the "pending" baseline
 proposals/gw5.json      written by the research AGENT (schema in briefs/research.md)
 locks/gw5.json          proposal vs actual picks, written by the tick after the deadline

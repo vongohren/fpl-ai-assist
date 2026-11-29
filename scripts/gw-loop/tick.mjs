@@ -8,12 +8,24 @@
 //
 //   FORWARD    T-72h before the next deadline .... research + proposal   (agent)
 //   WAITING    proposal exists, deadline coming .. watches the team, one buzz (this)
+//   REFRESH    research ran before GW N-1 was ...... re-research on GW N-1's
+//              finalised; its post-mortem lands     learnings              (agent)
 //   LOCK       deadline passed ..................... record what was done  (agent)
 //   BACKWARD   FPL finalised the gameweek ......... outcome + learnings    (agent)
 //
 // The forward run reads the backward run's learnings, so the loop is one
 // continuous cycle: post-mortem(N-1) -> research(N) -> wait -> lock(N) ->
 // post-mortem(N) -> research(N+1) ...
+//
+// A short turnaround breaks that order: GW13 (a midweek round) opened its 72h
+// window while six GW12 games were still to play, so research(N) ran with no
+// GW N-1 learnings. It still runs early (the proposal is useful at once), but
+// the gameweek is marked for a REFRESH: the tick keeps watching GW N-1 and
+// spawns one more research run the moment its post-mortem PR opens or lands on
+// main, or at T-REFRESH_FALLBACK_H if it never does, so the proposal Snorre acts
+// on has always read the week before it. The refreshed proposals/gw<N>.json
+// carries `refreshed_at`; the tick then sends one "proposal" buzz (changed or
+// confirmed).
 //
 // WHAT IT NEVER DOES: transfers, captaincy or chip changes. The proposal is a
 // document; Snorre acts in the FPL app; this script watches the team via the
@@ -50,6 +62,7 @@
 //   locks/gw<N>.json           picks vs proposal, written here after the deadline
 //   community/gw<N>*.json      the research run's community data (community.mjs)
 //   reports/gw<N>-<phase>.md   each phase's report, as filed to the huddle item
+//                              (phases: research, refresh, lock, postmortem)
 //
 //   tick.mjs [--dry-run] [--status]
 // =============================================================================
@@ -82,6 +95,13 @@ const SHELF_OWNER = ARTIFACTS.split("/").pop();
 // The huddle project, set in main() once the season is known: season-26-27.
 let PROJECT = process.env.FPL_LOOP_PROJECT;
 const RESPAWN_AFTER_H = 6; // an agent that has not produced in this long is presumed dead
+// The refresh: run at the latest this many hours before the deadline even if
+// GW N-1's post-mortem never came, never inside REFRESH_MIN_H (too late to act
+// on), and a refresh agent is presumed dead after REFRESH_RESPAWN_H (shorter than
+// research: it runs close to the deadline).
+const REFRESH_FALLBACK_H = Number(process.env.FPL_LOOP_REFRESH_FALLBACK_H || 12);
+const REFRESH_MIN_H = Number(process.env.FPL_LOOP_REFRESH_MIN_H || 3);
+const REFRESH_RESPAWN_H = 3;
 const MAX_ATTEMPTS = 3;
 
 const DRY = process.argv.includes("--dry-run");
@@ -261,6 +281,18 @@ function renderBrief(name, vars) {
   return out;
 }
 
+// Did gw<N>'s research run before GW N-1's post-mortem landed? Derived from
+// state, not latched, so a gameweek proposed before this rule existed is
+// covered too: in the normal order research waits for postmortem[N-1].done, so
+// done is older than spawned_at and nothing is due.
+function refreshDue(state, fw, gw) {
+  if (gw <= 1 || !fw?.spawned_at) return false;
+  const done = state.postmortem[gw - 1]?.done;
+  return !done || new Date(done) > new Date(fw.spawned_at);
+}
+// When the fallback refresh fires, as an ISO time.
+const fallbackAt = (deadline) => new Date(new Date(deadline).getTime() - REFRESH_FALLBACK_H * 36e5).toISOString();
+
 // Is the Outcome of gw<N>.md filled in on origin/main? Reads the remote ref,
 // never the working tree, so it does not care what the shared clone is doing.
 function outcomeOnMain(season, gw) {
@@ -367,7 +399,9 @@ async function main() {
   const players = Object.fromEntries(boot.elements.map((p) => [p.id, p.web_name]));
 
   if (STATUS_ONLY) {
-    console.log(JSON.stringify({ season, project: PROJECT || null, current: current?.id, next: next?.id, hours_to_next: next ? +hoursTo(next).toFixed(1) : null, state }, null, 2));
+    const nfw = next ? state.forward[next.id] : null;
+    const refresh = next && refreshDue(state, nfw, next.id) ? { due: true, waits_for: `gw${next.id - 1} post-mortem (PR open or on main)`, fallback_at: fallbackAt(next.deadline_time), ...(nfw.refresh || {}) } : { due: false, ...(nfw?.refresh || {}) };
+    console.log(JSON.stringify({ season, project: PROJECT || null, current: current?.id, next: next?.id, hours_to_next: next ? +hoursTo(next).toFixed(1) : null, refresh, state }, null, 2));
     return;
   }
 
@@ -523,6 +557,9 @@ async function main() {
     const prevPm = state.postmortem[gw - 1];
     const prevEvent = events.find((e) => e.id === gw - 1);
     const prevPending = prevEvent && prevEvent.finished && !(prevPm?.done);
+    // GW N-1 not finalised yet (a short turnaround): research runs now and the
+    // refresh follows. Said in the brief, so the doc and the ask say it too.
+    const prevInPlay = prevEvent && !prevEvent.finished;
     if (prevPending && T > 24) {
       log(gw, "waiting-postmortem", `gw${gw - 1} outcome not on main yet, T-${T.toFixed(1)}h`);
       // The post-mortem buzz is no longer sent, so an outcome PR left unmerged
@@ -560,7 +597,9 @@ async function main() {
       DEADLINE: next.deadline_time,
       HOURS_LEFT: T.toFixed(0),
       PROPOSAL_JSON: path.join(STATE_DIR, "proposals", `gw${gw}.json`),
-      PREV_NOTE: prevPending ? `GW${gw - 1}'s Outcome is NOT on main yet (deadline is inside 24h, so we are not waiting). Read whatever exists and say so in the doc.` : `GW${gw - 1}'s post-mortem is on main. Read its Learnings and Adjustments first; they are the constraints for this week.`,
+      PREV_NOTE: prevInPlay || prevPending
+        ? `**GW${gw - 1} is ${prevInPlay ? "still being played (FPL has not finalised it)" : "finalised but its Outcome is NOT on main yet (deadline is inside 24h, so we are not waiting)"}: there are no GW${gw - 1} Learnings to read.** Use the last written Adjustments (GW${gw - 2}'s) and GW${gw - 1}'s forward notes (its hedging check, chip notes), and say so at the top of the doc. **This is the first research of two.** The tick runs a REFRESH by itself when GW${gw - 1}'s post-mortem PR opens or lands on main, at the latest ${fmtOslo(fallbackAt(next.deadline_time))} (T-${REFRESH_FALLBACK_H}h). Say that in the ask and in the item body in one plain line ("Oppdatert forslag kommer når GW${gw - 1} er ferdig, senest ${fmtOslo(fallbackAt(next.deadline_time))}"), so Snorre knows an update is coming and can wait for it.`
+        : `GW${gw - 1}'s post-mortem is on main. Read its Learnings and Adjustments first; they are the constraints for this week.`,
     });
     fw.phase = "researching";
     fw.attempts += 1;
@@ -633,6 +672,7 @@ async function main() {
 
   if (fw.phase === "proposed") {
     const proposal = JSON.parse(fs.readFileSync(path.join(STATE_DIR, "proposals", `gw${gw}.json`), "utf8"));
+    refreshStep(state, fw, gw, T, next, season, proposal);
     const team = await fetchJson(`my-team/${ENTRY}/`, { auth: true });
     if (team.status === 401 || team.status === 403) {
       authAlert(state, gw, T);
@@ -666,6 +706,90 @@ async function main() {
   }
 
   saveState(state);
+}
+
+// ----------------------------------------------------------------------------- refresh
+// One more research run for a gameweek proposed before GW N-1 was written up.
+// Trigger, first that holds: GW N-1's Outcome on main; its outcome PR open (the
+// learnings exist on the branch, and a merge waits for a human); T <= the
+// fallback. Never inside REFRESH_MIN_H. Bounded like research: MAX_ATTEMPTS,
+// then one alarm. Done when the agent rewrites proposals/gw<N>.json with a
+// refreshed_at newer than the spawn.
+function refreshStep(state, fw, gw, T, next, season, proposal) {
+  if (!refreshDue(state, fw, gw)) return;
+  const rf = (fw.refresh ||= { attempts: 0 });
+  if (rf.done_at) return;
+
+  if (rf.spawned_at) {
+    if (proposal.refreshed_at && new Date(proposal.refreshed_at) >= new Date(rf.spawned_at)) {
+      rf.done_at = nowIso();
+      rf.changed = !!proposal.refresh?.changed;
+      fw.pr_url = proposal.pr_url || fw.pr_url;
+      fw.page_url = proposal.page_url || fw.page_url;
+      log(gw, "refreshed", `${rf.changed ? "changed" : "unchanged"}: ${proposal.summary || ""}`);
+      const click = huddleLink("item", `gw${gw}`) || visualUrl(gw, "proposal", proposal.page_url || proposal.pr_url);
+      ntfy({
+        kind: "proposal",
+        title: rf.changed ? `FPL GW${gw}: forslaget er endret` : `FPL GW${gw}: forslaget står`,
+        prio: rf.changed ? "high" : "default",
+        click,
+        msg: `Oppdatert etter GW${gw - 1}. ${proposal.summary || ""} Frist ${fmtOslo(next.deadline_time)}.`,
+      });
+      return;
+    }
+    const age = (Date.now() - new Date(rf.spawned_at).getTime()) / 36e5;
+    if (age < REFRESH_RESPAWN_H) return log(gw, "refreshing", `${age.toFixed(1)}h in (${rf.trigger})`);
+    if (rf.attempts >= MAX_ATTEMPTS) {
+      if (!rf.alerted) {
+        rf.alerted = nowIso();
+        ntfy({ kind: "alarm", title: `FPL GW${gw}: oppdateringen sitter fast`, prio: "high", click: itemUrl(gw, convLink(rf.conversation)), msg: `${MAX_ATTEMPTS} forsøk uten oppdatert forslag. Det første forslaget gjelder. Frist ${fmtOslo(next.deadline_time)}.` });
+      }
+      return;
+    }
+    log(gw, "refresh-timeout", `attempt ${rf.attempts} produced nothing in ${age.toFixed(1)}h`);
+    rf.spawned_at = null; // falls through: re-spawn now
+  }
+
+  if (T < REFRESH_MIN_H) {
+    if (!rf.too_late) {
+      rf.too_late = nowIso();
+      log(gw, "refresh-too-late", `T-${T.toFixed(1)}h, the first proposal stands`);
+    }
+    return;
+  }
+  const pmDone = !!state.postmortem[gw - 1]?.done;
+  const prevPr = pmDone ? null : openPrForBranch(`gw${gw - 1}-outcome`);
+  const trigger = pmDone ? "outcome-on-main" : prevPr ? "outcome-pr-open" : T <= REFRESH_FALLBACK_H ? "fallback" : null;
+  if (!trigger) return log(gw, "refresh-waiting", `gw${gw - 1} post-mortem not out; refresh when it is, at the latest ${fallbackAt(next.deadline_time)} (T-${REFRESH_FALLBACK_H}h)`);
+
+  const TRIGGER_NOTE = {
+    "outcome-on-main": `GW${gw - 1}'s Outcome and Learnings are on main: read \`docs/gw-decisions/${season}/gw${gw - 1}.md\` from \`origin/main\`.`,
+    "outcome-pr-open": `GW${gw - 1}'s post-mortem is written but not merged (${prevPr}). Read it from the branch: \`git -C ${REPO} fetch -q origin && git -C ${REPO} show origin/gw${gw - 1}-outcome:docs/gw-decisions/${season}/gw${gw - 1}.md\`. Its Learnings are the constraints even before the merge.`,
+    fallback: `**GW${gw - 1}'s post-mortem has not come** and the deadline is ${T.toFixed(0)}h away, so this is the fallback refresh. There are no GW${gw - 1} Learnings: read GW${gw - 1}'s final results from the API (\`event/${gw - 1}/live/\`, \`entry/${ENTRY}/event/${gw - 1}/picks/\`) and say so in the doc.`,
+  }[trigger];
+  const brief = renderBrief("refresh", {
+    GW: gw,
+    PREV: gw - 1,
+    SEASON: season,
+    PROJECT,
+    REPO,
+    ENTRY,
+    DEADLINE: next.deadline_time,
+    HOURS_LEFT: T.toFixed(0),
+    TRIGGER: trigger,
+    TRIGGER_NOTE,
+    FIRST_PR: fw.pr_url || "(none)",
+    FIRST_PROPOSED_AT: fw.proposed_at || "(unknown)",
+    PROPOSAL_JSON: path.join(STATE_DIR, "proposals", `gw${gw}.json`),
+    RESEARCH_BRIEF: path.join(STATE_DIR, "briefs", `gw${gw}-research.md`),
+  });
+  rf.attempts += 1;
+  rf.spawned_at = nowIso();
+  rf.trigger = trigger;
+  saveState(state); // latch BEFORE dispatch
+  const conv = acpSpawn(`FPL GW${gw} refresh`, `GW${gw} was proposed before GW${gw - 1} was written up; refresh it now (${trigger}). Deadline ${next.deadline_time} (${T.toFixed(0)}h away). Read ${brief} and follow it exactly.`);
+  rf.conversation = conv;
+  log(gw, "refresh-spawned", `${trigger} ${conv}`);
 }
 
 // The one deadline buzz per gameweek, in whatever phase the tick finds the GW.
