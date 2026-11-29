@@ -42,7 +42,7 @@ at the latest at T-12h (`FPL_LOOP_REFRESH_FALLBACK_H`), never inside T-3h
 (`FPL_LOOP_REFRESH_MIN_H`). While it waits, `events.jsonl` says `refresh-waiting` each hour
 with the fallback time, and `tick.sh --status` prints `refresh: {due, waits_for,
 fallback_at, ...}`. When the agent rewrites `proposals/gw<N>.json` with `refreshed_at`, the
-tick sends one `proposal` buzz: "forslaget er endret" or "forslaget står".
+tick sends one `proposal` buzz: "forslaget er endret" or "forslaget står". The T-24h case is different: if research runs inside 24h because GW N-1's outcome PR is open but unmerged, its brief reads the Learnings off that branch (`fw.prev_read_from_pr`), and no refresh follows.
 
 ## The huddle project
 

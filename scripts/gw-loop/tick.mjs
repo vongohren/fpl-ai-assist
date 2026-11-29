@@ -287,6 +287,10 @@ function renderBrief(name, vars) {
 // done is older than spawned_at and nothing is due.
 function refreshDue(state, fw, gw) {
   if (gw <= 1 || !fw?.spawned_at) return false;
+  // The T-24h case with GW N-1's outcome PR already open: that research read
+  // the Learnings off the branch (its PREV_NOTE says so), so there is nothing
+  // newer to refresh on.
+  if (fw.prev_read_from_pr) return false;
   const done = state.postmortem[gw - 1]?.done;
   return !done || new Date(done) > new Date(fw.spawned_at);
 }
@@ -560,6 +564,9 @@ async function main() {
     // GW N-1 not finalised yet (a short turnaround): research runs now and the
     // refresh follows. Said in the brief, so the doc and the ask say it too.
     const prevInPlay = prevEvent && !prevEvent.finished;
+    // Inside T-24h with GW N-1's post-mortem written but unmerged: read it off
+    // the branch now instead of refreshing a few hours later.
+    const prevPrNow = prevPending ? openPrForBranch(`gw${gw - 1}-outcome`) : null;
     if (prevPending && T > 24) {
       log(gw, "waiting-postmortem", `gw${gw - 1} outcome not on main yet, T-${T.toFixed(1)}h`);
       // The post-mortem buzz is no longer sent, so an outcome PR left unmerged
@@ -597,7 +604,9 @@ async function main() {
       DEADLINE: next.deadline_time,
       HOURS_LEFT: T.toFixed(0),
       PROPOSAL_JSON: path.join(STATE_DIR, "proposals", `gw${gw}.json`),
-      PREV_NOTE: prevInPlay || prevPending
+      PREV_NOTE: prevPrNow
+        ? `GW${gw - 1}'s post-mortem is written but not merged (${prevPrNow}), and the deadline is inside 24h, so we are not waiting for the merge. Read it from the branch: \`git -C ${REPO} fetch -q origin && git -C ${REPO} show origin/gw${gw - 1}-outcome:docs/gw-decisions/${season}/gw${gw - 1}.md\`. Its Learnings and Adjustments are the constraints for this week, as if it were on main.`
+        : prevInPlay || prevPending
         ? `**GW${gw - 1} is ${prevInPlay ? "still being played (FPL has not finalised it)" : "finalised but its Outcome is NOT on main yet (deadline is inside 24h, so we are not waiting)"}: there are no GW${gw - 1} Learnings to read.** Use the last written Adjustments (GW${gw - 2}'s) and GW${gw - 1}'s forward notes (its hedging check, chip notes), and say so at the top of the doc. **This is the first research of two.** The tick runs a REFRESH by itself when GW${gw - 1}'s post-mortem PR opens or lands on main, at the latest ${fmtOslo(fallbackAt(next.deadline_time))} (T-${REFRESH_FALLBACK_H}h). Say that in the ask and in the item body in one plain line ("Oppdatert forslag kommer når GW${gw - 1} er ferdig, senest ${fmtOslo(fallbackAt(next.deadline_time))}"), so Snorre knows an update is coming and can wait for it.`
         : `GW${gw - 1}'s post-mortem is on main. Read its Learnings and Adjustments first; they are the constraints for this week.`,
     });
@@ -605,6 +614,7 @@ async function main() {
     fw.attempts += 1;
     fw.spawned_at = nowIso();
     fw.baseline = baseline;
+    if (prevPrNow) fw.prev_read_from_pr = prevPrNow;
     saveState(state); // latch BEFORE dispatch
     ensureItem(gw, next.deadline_time); // the session attaches with --item gw<N>
     const conv = acpSpawn(`FPL GW${gw} research`, `GW${gw} deadline is ${next.deadline_time} (${T.toFixed(0)}h away). Read ${brief} and follow it exactly.`);
@@ -671,7 +681,16 @@ async function main() {
   }
 
   if (fw.phase === "proposed") {
-    const proposal = JSON.parse(fs.readFileSync(path.join(STATE_DIR, "proposals", `gw${gw}.json`), "utf8"));
+    // The research and refresh agents rewrite this file while the tick is here;
+    // a half-written or broken file costs one tick, never the phase.
+    let proposal;
+    try {
+      proposal = JSON.parse(fs.readFileSync(path.join(STATE_DIR, "proposals", `gw${gw}.json`), "utf8"));
+    } catch (e) {
+      log(gw, "proposal-unreadable", String(e));
+      saveState(state);
+      return;
+    }
     refreshStep(state, fw, gw, T, next, season, proposal);
     const team = await fetchJson(`my-team/${ENTRY}/`, { auth: true });
     if (team.status === 401 || team.status === 403) {
