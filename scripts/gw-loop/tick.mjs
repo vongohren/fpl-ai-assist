@@ -192,9 +192,16 @@ function ntfy({ kind, title, prio = "default", click, msg }) {
   spawnSync(NTFY, args, { stdio: "ignore" }); // best-effort by contract, always exits 0
 }
 
-function acpSpawn(title, prompt) {
+// The research and refresh sessions stay attached until the deadline, and Snorre may
+// answer "execute" there. Auto mode's classifier blocks make_transfers as a destructive
+// account action (GW7, GW13, GW15), so those two run in bypassPermissions: the brief
+// is the gate (execute only on his explicit word), not the classifier. Snorre, 2026-12-10.
+// `acp spawn` has no mode flag, so the mode is set on the conversation right after.
+const EXEC_MODE = process.env.FPL_LOOP_EXEC_MODE ?? "bypassPermissions";
+
+function acpSpawn(title, prompt, { mode } = {}) {
   if (DRY) {
-    console.log(`DRY acp spawn --title "${title}": ${prompt}`);
+    console.log(`DRY acp spawn --title "${title}"${mode ? ` (mode ${mode})` : ""}: ${prompt}`);
     return "dry";
   }
   const r = spawnSync(
@@ -206,6 +213,11 @@ function acpSpawn(title, prompt) {
   // acp prints "conversation: c576"; a human needs the link, not the id.
   const id = ((r.stdout || "").match(/conversation:\s*(\S+)/) || [])[1];
   if (!id) return (r.stdout || "").trim().split("\n")[0];
+  if (mode) {
+    const c = spawnSync(ACP, ["config", id, "mode", mode], { encoding: "utf8" });
+    // Best effort: a session left in auto mode still proposes; only execution is blocked.
+    log(null, c.status === 0 ? "acp-mode" : "acp-mode-failed", `${id} ${mode}${c.status === 0 ? "" : `: ${(c.stderr || c.stdout || "").trim()}`}`);
+  }
   const link = spawnSync(ACP, ["link", id], { encoding: "utf8" });
   return link.status === 0 && link.stdout.trim() ? link.stdout.trim() : id;
 }
@@ -617,7 +629,7 @@ async function main() {
     if (prevPrNow) fw.prev_read_from_pr = prevPrNow;
     saveState(state); // latch BEFORE dispatch
     ensureItem(gw, next.deadline_time); // the session attaches with --item gw<N>
-    const conv = acpSpawn(`FPL GW${gw} research`, `GW${gw} deadline is ${next.deadline_time} (${T.toFixed(0)}h away). Read ${brief} and follow it exactly.`);
+    const conv = acpSpawn(`FPL GW${gw} research`, `GW${gw} deadline is ${next.deadline_time} (${T.toFixed(0)}h away). Read ${brief} and follow it exactly.`, { mode: EXEC_MODE });
     fw.conversation = conv;
     log(gw, "research-spawned", conv);
     ntfy({ kind: "status", title: `FPL GW${gw}: research i gang`, click: itemUrl(gw, convLink(conv)), msg: `Frist ${fmtOslo(next.deadline_time)}. Forslag kommer når agenten er ferdig. ${conv}` });
@@ -806,7 +818,7 @@ function refreshStep(state, fw, gw, T, next, season, proposal) {
   rf.spawned_at = nowIso();
   rf.trigger = trigger;
   saveState(state); // latch BEFORE dispatch
-  const conv = acpSpawn(`FPL GW${gw} refresh`, `GW${gw} was proposed before GW${gw - 1} was written up; refresh it now (${trigger}). Deadline ${next.deadline_time} (${T.toFixed(0)}h away). Read ${brief} and follow it exactly.`);
+  const conv = acpSpawn(`FPL GW${gw} refresh`, `GW${gw} was proposed before GW${gw - 1} was written up; refresh it now (${trigger}). Deadline ${next.deadline_time} (${T.toFixed(0)}h away). Read ${brief} and follow it exactly.`, { mode: EXEC_MODE });
   rf.conversation = conv;
   log(gw, "refresh-spawned", `${trigger} ${conv}`);
 }

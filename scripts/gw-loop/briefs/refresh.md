@@ -120,7 +120,8 @@ Read, in this order, before any analysis:
 
 As in the research brief: you stay attached; answers and comments arrive here as one line
 each; git first, then the copies, then the thread; the item back to `working` once an
-answer is taken in. **Never `make_transfers` or `save_team`, never a message to the human
+answer is taken in. **Never `make_transfers` or `save_team` unasked** (only on his explicit "execute", exactly
+as the research brief's *Execution, only on his word*), **never a message to the human
 yourself.**
 
 Your final message is your report: the page link first, then what changed (or that nothing
