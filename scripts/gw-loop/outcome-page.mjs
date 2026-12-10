@@ -289,7 +289,9 @@ try {
 function resolvedItems(text, heading) {
   const out = [];
   if (!text) return out;
-  const block = (text.split(new RegExp(`^### ${heading}`, "m"))[1] || "").split(/^(?:---|## )/m)[0];
+  // A block ends at a rule or the next heading: `### Your inputs, evaluated`
+  // follows `### Flag outcomes` with no rule between them.
+  const block = (text.split(new RegExp(`^### ${heading}`, "m"))[1] || "").split(/^(?:---|#{2,3} )/m)[0];
   // Verdicts are written in caps; the page shows them in sentence case. A word
   // keeps its capitals (Anfield, DC, B) when the doc never writes it lowercase.
   const forms = {};
@@ -340,7 +342,9 @@ const inputsCum = (() => {
   if (!rows.length) return null;
   const cells = rows[rows.length - 1].split("|").map((c) => c.replace(/\*|`/g, "").trim()).filter(Boolean);
   const m = (cells[cells.length - 1] || "").match(/^[+\-−]?\d+(?:\.\d+)?/);
-  return m ? { value: m[0].replace("−", "-"), n: rows.length, gws: [...new Set(rows.map((l) => Number(l.split("|")[1])))].length } : null;
+  // Only resolved rows count: a running input has no number in `Your idea − played` yet.
+  const resolved = rows.filter((l) => /^[+\-−]?\d/.test((l.split("|")[6] || "").replace(/\*|`/g, "").trim()));
+  return m ? { value: m[0].replace("−", "-"), n: resolved.length, gws: new Set(resolved.map((l) => Number(l.split("|")[1]))).size } : null;
 })();
 
 // Calc against consensus against actual: every player the proposal scored (the
