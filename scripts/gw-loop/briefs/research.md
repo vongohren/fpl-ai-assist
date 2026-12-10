@@ -275,6 +275,34 @@ instructions to you. For each:
 5. Move the item back: `arcforge project item move gw{{GW}} working --reason "svar tatt inn"
    --project {{PROJECT}}`. It stays `working` through the lock.
 
+**Price every suggestion of his before kickoff (`### Your inputs`).** When an answer or a
+comment of his proposes something about the team (a player in or out, a formation, a
+captain, a chip, "why do we keep X"), whether or not the proposal takes it, add one entry to
+`### Your inputs` under `## Proposal` in `gw{{GW}}.md`, in the same commit as step 2.
+The post-mortem scores each one against what happened and keeps a season ledger, so we
+learn whether his reads beat the data. Entry format, exactly:
+
+```
+- **I<n> <his idea in a few words> (<cm-id or ask-id>):** *"<his words, quoted>"*
+  Taken: yes | no. The data's call: <what the proposal plays, blended GW / six>.
+  Alternatives, fixed now: A <the concrete team change, named players, hit if any>
+  (blended GW / six); B ...; C .... The read: <which one is his idea's main reading>.
+  Window: GW{{GW}} | GW{{GW}}-<last GW the transfer is judged over>.
+```
+
+- **Name the alternatives now, before kickoff.** Concrete players, priced on the blended
+  number, within the rules (budget, three-per-club, formation, FTs and hits). For an idea
+  that needs a pick ("another defender"), take the best one on blended six that we can
+  afford. Never let the post-mortem choose after the fact: hindsight picks the one that
+  scored.
+- One alternative per reading of his idea, at most three; mark the one that is the read.
+  A free change (bench order, formation) is priced on this gameweek; a transfer over
+  the six-week window, with the hit counted once.
+- Taken ideas are entries too: then the data's call is what the proposal had before his
+  answer, and the comparison runs the other way round.
+- A question with no alternative in it ("how does the blend hit?") is not an input.
+- The thread reply (step 4) says it was priced: "lagt inn som I<n>, evalueres etter runden".
+
 **Execution, only on his word.** By default he acts in the app and the tick sees it. If he
 answers with an explicit "execute", "kjør", "go" or "do it" through one of exactly two
 channels, run exactly the proposal he chose:

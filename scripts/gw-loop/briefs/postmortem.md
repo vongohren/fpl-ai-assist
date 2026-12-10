@@ -46,9 +46,30 @@ section:
    one renders as "unmarked" and the human cannot tell whether it went for or against. If the lock phase added deviation flags
    (human overrode the proposal), price each one: what the proposal would have
    returned against what the decision returned.
-3. **Armband ledger**: fill the GW{{GW}} row (our captain's points and x2, the field's
+3. **`### Your inputs, evaluated`** (after `### Flag outcomes`): score every `I<n>` in
+   `### Your inputs` of the Proposal, plus any input from an earlier gameweek whose window
+   is still open (read the previous docs' `## Inputs ledger`). This is the reflection on
+   Snorre's own calls, so it must be readable at a glance. One bullet each, in the flags'
+   format, with the read his idea minus the data's call, in actual points:
+   `- [x] (-3) **I1 Hill out, more midfield or another defender (cm-1034): DATA WAS RIGHT.**`
+   then the sentence that settles it, then every alternative with its points (here A is the read, so the bullet carries -3):
+   `Played Hill 6. A Janelt 3 (-3), B Branthwaite 2 - 4 = -2 (-8), C Ampadu 4 - 4 = 0 (-6).`
+   - `(+N)` **YOU WERE RIGHT**: his idea would have scored N more. `(-N)` **DATA WAS RIGHT**.
+     `(=)` **LEVEL**. `(?)` **RUNNING**: a transfer window not closed yet; give the running
+     total and close it in the post-mortem of the window's last gameweek.
+   - N is the read's alternative (the entry marks it), never the best of A/B/C after the
+     fact. Count autosubs, the captain multiplier and the hit as FPL would have.
+   - Then **why**, one line: was his read about something the data cannot see (news, a
+     tactical change, the eye test) or a fixture view the data already priced? That line is
+     the signal.
+   Then the **`## Inputs ledger`**, right under it: the previous gameweek's table
+   copied, plus one row per input resolved or still running this week:
+   `| GW | Input | Taken | Your idea | The data's call | Your idea − played | Cumulative |`.
+   The cumulative is the season's sum of resolved inputs (running ones count once closed).
+   No inputs this week: copy the table and say "no inputs in GW{{GW}}" in one line.
+4. **Armband ledger**: fill the GW{{GW}} row (our captain's points and x2, the field's
    captain's points and x2, the swing, the cumulative).
-4. **Calibrate the blend**, after the Outcome table is written (the actual points are
+5. **Calibrate the blend**, after the Outcome table is written (the actual points are
    final), from inside the worktree, exactly:
 
    ```
@@ -65,13 +86,19 @@ section:
    FPL has finalised the gameweek; the tick only wakes you after that, so an exit 1 means
    the gate moved: say so in the report, do not work around it. The starting `weight` doc
    (`--init`) is not yours to write.
-5. **`## Learnings`**: what we got right, what we got wrong, gut calibration,
+6. **`## Learnings`**: what we got right, what we got wrong, gut calibration,
    numbered adjustments for next time, chip planning notes. The adjustments are the
    constraints the next research run will read, so make them operational (a rule, a
    threshold, a player to sell), not a mood. Rules are written on the **blended** number,
    the way the research brief applies them, not on calc alone.
-6. Update the GW{{GW}} line in `docs/gw-decisions/README.md` with the outcome.
-7. **Build the outcome page**, after the doc is written and committed (it reads the
+   It opens with **`### Your inputs: the reflection`**: what his inputs this week say, set
+   against the ledger. When the same kind of read (defenders against a big attack, a
+   captain on the eye test, selling on news) has been right in at least 3 resolved inputs
+   and is net positive over them, turn it into a numbered adjustment the research applies
+   (a lean, a threshold, a flag to raise); when it has been wrong 3 times net, say so
+   plainly so he can weigh it. Fewer than 3: note the count and wait.
+7. Update the GW{{GW}} line in `docs/gw-decisions/README.md` with the outcome.
+8. **Build the outcome page**, after the doc is written and committed (it reads the
    `### Flag outcomes` block from the doc), from inside the worktree:
 
    ```
@@ -83,7 +110,9 @@ section:
    A finding is fixed in `outcome-page.mjs`, never by hand in the HTML.
 
    It is deterministic and renders the same view every gameweek (hero, mini-leagues,
-   who scored it, points vs average, rank, armband ledger, flags, table view). Do
+   who scored it, points vs average, rank, armband ledger, flags, your calls against the
+   data, table view). The last one reads `### Your inputs, evaluated` and the cumulative
+   from `## Inputs ledger`; it is hidden in a gameweek with neither. Do
    **not** hand-build a page, add sections or restyle it; if the view needs a new
    section, that is a change to `outcome-page.mjs` in the same PR, not a one-off. It
    prints the artifact URL (`https://artifacts.go.vongohren.me/life/fpl-gw{{GW}}-outcome`).

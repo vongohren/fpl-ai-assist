@@ -129,6 +129,18 @@ Football Scout, RotoWire, The False 9, Fantasy Football Fix), set by decision dc
 changed only through the brief. `get_community_trends` is a source finder only: the briefs never cite its
 counts or its sentiment.
 
+## Snorre's inputs, scored against the data
+
+Every suggestion he makes on a gameweek (a comment or an answer that proposes a player, a
+formation, a captain, a chip), taken or not, is priced before kickoff as `I<n>` under
+`### Your inputs` in the Proposal, with concrete alternatives named then, so nothing is
+picked with hindsight (`briefs/research.md`; the lock adds his overrides). The post-mortem
+scores each one in `### Your inputs, evaluated` (his idea minus the data's call, in actual
+points: YOU WERE RIGHT / DATA WAS RIGHT / LEVEL / RUNNING), carries the season's
+`## Inputs ledger`, and opens the Learnings with `### Your inputs: the reflection`: a read
+that has been right 3 or more times net becomes an adjustment the research applies. The
+outcome page shows it as "Your calls against the data". Since GW15 (2026-12-10).
+
 ## What it never does
 
 **No transfers, no captaincy, no chips on its own.** The proposal is a document; the human
