@@ -50,6 +50,9 @@ what happened, in the house style (read `gw4.md` for the shape):
    measures the human's call against the model's. A deviation that followed a
    **"The crowd says"** line (he went with the crowd against the blended number, or the
    other way round) gets its own flag, priced on blended and on actual points later.
+   Every deviation is also his input: add it to `### Your inputs` (the research brief's
+   format, `Taken: yes`, the data's call = the proposal, alternatives fixed now) unless it
+   is already there.
 4. Rewrite the GW{{GW}} line in `docs/gw-decisions/README.md` to describe the decision.
 
 Cross-check the ids in the lock JSON against `mcp__fpl__get_my_squad` and the public

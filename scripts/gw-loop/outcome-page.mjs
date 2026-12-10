@@ -21,6 +21,10 @@
 //   the armband ledger (our captain x2 vs the field's captain x2, cumulative)
 //   the flags (parsed from `### Flag outcomes` in gw<N>.md, grouped by the
 //     (+N) / (-N) / (=) / (?) read the post-mortem puts in front of each)
+//   your calls against the data (parsed from `### Your inputs, evaluated` in
+//     gw<N>.md, same line format as the flags, but the read is Snorre's idea
+//     minus the data's call: (+N) he was right, (-N) the data was; plus the
+//     season's cumulative from the last row of `## Inputs ledger`)
 //   a table view of everything above
 //
 // Add a section here when we add one to the process; do not improvise per week.
@@ -276,10 +280,16 @@ const benchPts = players.filter((p) => !p.counted && p.pts > 0);
 // The parenthesis is the read: (+N) paid us, (-N) cost us, (=) level,
 // (?) untested / still running; N is optional. No marker = unmarked.
 const docPath = opt("doc", path.join(REPO, "docs", "gw-decisions", SEASON, `gw${GW}.md`));
-const flags = [];
+let docText = "";
 try {
-  const text = fs.readFileSync(docPath, "utf8");
-  const block = (text.split(/^### Flag outcomes/m)[1] || "").split(/^(?:---|## )/m)[0];
+  docText = fs.readFileSync(docPath, "utf8");
+} catch {
+  /* no doc: the page still renders, the flags section says so */
+}
+function resolvedItems(text, heading) {
+  const out = [];
+  if (!text) return out;
+  const block = (text.split(new RegExp(`^### ${heading}`, "m"))[1] || "").split(/^(?:---|## )/m)[0];
   // Verdicts are written in caps; the page shows them in sentence case. A word
   // keeps its capitals (Anfield, DC, B) when the doc never writes it lowercase.
   const forms = {};
@@ -306,7 +316,7 @@ try {
     }
     const m = item.match(/^\*\*(.+?)\*\*\s*(.*)$/);
     if (!m) {
-      flags.push({ flag: item.slice(0, 80), verdict: "", note: "", read, num });
+      out.push({ flag: item.slice(0, 80), verdict: "", note: "", read, num });
       continue;
     }
     const bold = m[1].replace(/\.$/, "");
@@ -315,11 +325,23 @@ try {
     const verdict = i > 0 ? sentence(bold.slice(i + 2)) : "";
     const rest = m[2].replace(/\*\*|`/g, "");
     const note = (rest.match(/^.*?[.!?](?=\s|$)/) || [rest])[0].trim();
-    flags.push({ flag, verdict, note: note.length > 200 ? note.slice(0, 197) + "…" : note, read, num });
+    out.push({ flag, verdict, note: note.length > 200 ? note.slice(0, 197) + "…" : note, read, num });
   }
-} catch {
-  /* no doc: the page still renders, the flags section says so */
+  return out;
 }
+const flags = resolvedItems(docText, "Flag outcomes");
+// Snorre's own suggestions, priced before kickoff in the proposal and resolved
+// here. The read is his idea minus the data's call.
+const inputs = resolvedItems(docText, "Your inputs, evaluated");
+// The season's running total: the last data row of `## Inputs ledger`, last cell.
+const inputsCum = (() => {
+  const block = (docText.split(/^## Inputs ledger/m)[1] || "").split(/^(?:---|## )/m)[0];
+  const rows = block.split("\n").filter((l) => /^\|\s*\d+\s*\|/.test(l));
+  if (!rows.length) return null;
+  const cells = rows[rows.length - 1].split("|").map((c) => c.replace(/\*|`/g, "").trim()).filter(Boolean);
+  const m = (cells[cells.length - 1] || "").match(/^[+\-−]?\d+(?:\.\d+)?/);
+  return m ? { value: m[0].replace("−", "-"), n: rows.length, gws: [...new Set(rows.map((l) => Number(l.split("|")[1])))].length } : null;
+})();
 
 // Calc against consensus against actual: every player the proposal scored (the
 // decision block) that has a consensus and, after calibrate.mjs, an actual.
@@ -370,6 +392,8 @@ const data = {
   field,
   market,
   flags,
+  inputs,
+  inputsCum,
   cva,
 };
 
@@ -470,6 +494,12 @@ ${brandSprite(["g-ok", "g-fault", "g-info", "g-idle"])}
   <h2 id="flags-h">The flags</h2>
   <p class="cap" id="flags-lede"></p>
   <ul class="list flags" id="flags"></ul>
+</section>
+
+<section id="inputs-sec">
+  <h2 id="inputs-h">Your calls against the data</h2>
+  <p class="cap" id="inputs-lede"></p>
+  <ul class="list flags" id="inputs"></ul>
 </section>
 
 <details class="tv"><summary>Show everything as tables</summary><div class="tablewrap"><table class="tbl" id="tbl"></table></div></details>
@@ -693,6 +723,22 @@ document.getElementById('us-name').textContent=D.entryName;
     if(f.note) m.appendChild(h('span','row-m',f.note)); li.appendChild(m); ul.appendChild(li);}));
 })();
 
+// your calls against the data: same rows as the flags, read from his side
+(function(){
+  const ul=document.getElementById('inputs'), I=D.inputs, cum=D.inputsCum;
+  if(!I.length&&!cum){document.getElementById('inputs-sec').style.display='none';return;}
+  const word={paid:'you were right',cost:'data was right',level:'level',open:'still running'};
+  const order=['paid','cost','level','open',null];
+  const counts=order.filter(Boolean).map(k=>[k,I.filter(f=>f.read===k).length]).filter(([,n])=>n);
+  document.getElementById('inputs-h').textContent=I.length===1?'Your call against the data':'Your '+(I.length||'')+' calls against the data';
+  const season=cum?' Season so far: '+cum.value+' points for your ideas over '+cum.n+' input'+(cum.n===1?'':'s')+' ('+cum.gws+' GW'+(cum.gws===1?'':'s')+').':'';
+  document.getElementById('inputs-lede').textContent=(counts.length?counts.map(([k,n])=>n+' '+word[k]).join(' · ')+'. ':'')+'Each is a suggestion you made, priced before kickoff against what the data played; the number is your idea minus the data\'s call.'+season;
+  order.forEach(k=>I.filter(f=>f.read===k).forEach(f=>{
+    const li=h('li','row'); li.appendChild(chip(f.read,(f.num?f.num+' ':'')+(word[f.read]||'unmarked')));
+    const m=h('div','row-main'); m.appendChild(h('span','row-t',f.flag)); if(f.verdict) m.appendChild(h('span',null,f.verdict+'.'));
+    if(f.note) m.appendChild(h('span','row-m',f.note)); li.appendChild(m); ul.appendChild(li);}));
+})();
+
 // calc against consensus against actual
 (function(){
   const C=D.cva;const sec=document.getElementById('cva');
@@ -721,6 +767,7 @@ document.getElementById('us-name').textContent=D.entryName;
   row(['Against the top '+D.field.n,'Pts','Us ×','Their EO','Gap'],true); [...D.field.losses,...D.field.gains].forEach(g=>row([g.n+' ('+g.team+')',g.pts,g.us,Math.round(g.eo*100)+'%',sign(g.gap)]));
   row(['GW','Points','Average','Overall rank'],true); D.season.forEach(s=>row(['GW'+s.gw,s.pts,s.avg,fmt(s.rank)]));
   row(['GW','Our captain ×n','Field ×2','Swing','Cumulative'],true); D.ledger.forEach(a=>row(['GW'+a.gw,a.ours+' '+(a.o*a.mult),a.field+' '+(a.f*2),a.swing,a.cum]));
+  if(D.inputs.length){row(['Your input','Read'],true);D.inputs.forEach(f=>row([f.flag+(f.verdict?': '+f.verdict:''),f.num||f.read||'']));}
   if(D.cva){row(['Calc vs consensus','Calc','Cons','Blend','Actual'],true);D.cva.rows.forEach(r=>row([r.n+' ('+r.team+')',r.calc,r.cons,r.blend,r.actual]));}
   D.leagues.forEach(lg=>{row([lg.name,'Total','GW'+D.gw],true);lg.rows.forEach(r=>row([r.rank+'. '+r.name,r.total,r.gw]));});
   document.getElementById('foot').textContent='Decision log: docs/gw-decisions/'+D.seasonName+'/gw'+D.gw+'.md · built by scripts/gw-loop/outcome-page.mjs · brand '+D.brand.replace('vongohren/brand@','').slice(0,7);
