@@ -52,6 +52,8 @@
 //     "players": { "426": { "why":   [{ "text": "...", "source": "...", "url": "..." }],
 //                           "news":  { "text": "...", "url": "..." },
 //                           "avail": { "6": 0.25 } } } }                    // P(start) override per GW
+// The proposal's optional "chip_plan" ({"bboost": "GW19", "freehit": "GW17 or GW18", "note": "..."})
+// labels the chips still to play, which the page reads from my-team, in the call's Chip row.
 // =============================================================================
 import fs from "node:fs";
 import path from "node:path";
@@ -452,6 +454,8 @@ function priceTrend(e) {
 // without a token, derived from the public transfer history (last buy price, or
 // the season-start price for a player never transferred in) with FPL's rule that
 // a sale keeps half the rise, rounded down to £0.1m, and all of a fall.
+// The chips still to play, from the same my-team call (null without a token).
+let myChips = null;
 async function ownedPrices() {
   const out = {};
   const XAUTH = process.env.FPL_X_API_AUTH || secrets.FPL_X_API_AUTH;
@@ -462,7 +466,9 @@ async function ownedPrices() {
         signal: AbortSignal.timeout(25000),
       });
       if (res.ok) {
-        for (const pk of (await res.json()).picks || []) out[pk.element] = { bought: pk.purchase_price / 10, sell: pk.selling_price / 10, source: "my-team" };
+        const mt = await res.json();
+        if (Array.isArray(mt.chips)) myChips = mt.chips;
+        for (const pk of mt.picks || []) out[pk.element] = { bought: pk.purchase_price / 10, sell: pk.selling_price / 10, source: "my-team" };
         if (Object.keys(out).length) return out;
       }
     } catch {
@@ -512,6 +518,10 @@ const data = {
   brand: BRAND_VERSION,
   summary: proposal.summary || "",
   chip: proposal.chip || null,
+  // what is left to play, and the plan for each ("chip_plan": {"bboost": "GW19", "note": "..."})
+  chipsLeft: myChips ? myChips.filter((c) => c.status_for_entry === "available").map((c) => ({ name: c.name, stop: c.stop_event, plan: proposal.chip_plan?.[c.name] || null })) : null,
+  chipsPlayed: myChips ? myChips.filter((c) => c.status_for_entry === "played").map((c) => ({ name: c.name, gws: c.played_by_entry || [] })) : null,
+  chipNote: proposal.chip_plan?.note || null,
   hit: proposal.hit || 0,
   prUrl: proposal.pr_url || "",
   session: SESSION,
@@ -792,7 +802,8 @@ const chipName={wildcard:'Wildcard',freehit:'Free Hit',bboost:'Bench Boost','3xc
   const R=document.getElementById('call-readout');
   const row=(dt,val,rn,isCalc)=>{const d=h('div');const t=h('dt',null,dt);if(isCalc)t.appendChild(blendTag());d.appendChild(t);d.appendChild(h('dd',/^[\d.£m ·+-]+$/.test(val)?'num':'v',val));const r=h('dd','rn');if(typeof rn==='string')r.textContent=rn;else r.append.apply(r,rn);d.appendChild(r);R.appendChild(d);};
   const delta=d=>chip(d>0?'ok':d<0?'fault':'idle',sign(f1(d)));
-  row('Chip',D.chip?chipName[D.chip]||D.chip:'None',D.chip==='wildcard'?'Unlimited free transfers this week':'');
+  const left=D.chipsLeft?(D.chipsLeft.length?'Left: '+D.chipsLeft.map(c=>(chipName[c.name]||c.name)+(c.plan?' (plan '+c.plan+')':'')+', until GW'+c.stop).join('; '):'No chips left in this set')+(D.chipsPlayed&&D.chipsPlayed.length?'. Played: '+D.chipsPlayed.map(c=>(chipName[c.name]||c.name)+' GW'+c.gws.join(', GW')).join(', '):'')+(D.chipNote?'. '+D.chipNote:''):'';
+  row('Chip',D.chip?chipName[D.chip]||D.chip:'None',(D.chip==='wildcard'?'Unlimited free transfers this week. ':'')+left);
   row('Transfers',String(D.transfers.length),(D.hit?'-'+D.hit+' hit':'no hit')+' · £'+f1(D.priceOut)+'m out, £'+f1(D.priceIn)+'m in at today\'s prices'+(D.bankAfter!=null?' · £'+D.bankAfter+'m left':''));
   row('Captain',P[D.captain]?P[D.captain].name:'?','Vice '+(P[D.vice]?P[D.vice].name:'?'));
   if(C.keepGw!=null){const d=C.propGw-C.keepGw;row('GW'+D.gw+' XI points',f1(C.propGw),[delta(d),'vs keeping the squad ('+f1(C.keepGw)+', '+C.keepShape+', C '+C.keepCap+')'],true);}

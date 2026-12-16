@@ -107,7 +107,7 @@ are against (two thirds, i.e. max(2, ⌈2N/3⌉) of the N sources that published
 buy, captain on someone other than ours). It writes each player's `decision` block back into the
 doc; `--publish` (or `--put`) also puts the doc on huddle. It does not link the visual.
 
-w comes from the `weight` doc (`community/weight.json`, else huddle, else 0 and the page says so). `--w` overrides it for one page (GW15 #2 caps it at 0.3 while the consensus is the worse source); the page then names both, the override and what the weight doc says.
+w comes from the `weight` doc (`community/weight.json`, else huddle, else 0 and the page says so). `--w` overrides it for one page (GW15 #2 caps it at 0.3 while the consensus is the worse source); the page then names both, the override and what the weight doc says. The call's Chip row lists the chips still to play from `my-team`, labelled by the proposal's optional `chip_plan` (`{"bboost": "GW19", "note": "..."}`).
 `calibrate.mjs --gw <N> --put` runs in the post-mortem once FPL has finalised (it refuses before):
 it fills `actual` for every player in `gw<N>`, scores calc and consensus by mean absolute error on
 the same player-weeks over the last six gameweeks with data, and writes `weight`: **fixed** at the
