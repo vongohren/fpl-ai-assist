@@ -287,7 +287,8 @@ if (community && community.gw !== GW) {
   community = null;
 } else if (!community) communityNote = `no community doc at ${communityPath}`;
 const wOverride = opt("w");
-const weight = wOverride != null ? { w: Number(wOverride), method: "override", from: "--w" } : readWeight();
+// An override still names what the weight doc says, so a capped w (GW15 #2) shows both numbers.
+const weight = wOverride != null ? { w: Number(wOverride), method: "override", from: "--w", doc: readWeight() } : readWeight();
 if (!(weight.w >= 0 && weight.w <= 1)) throw new Error(`w ${weight.w} is not between 0 and 1`);
 const W = weight.w;
 const cp = community?.players || {};
@@ -532,6 +533,7 @@ const data = {
     nGws: weight.gws?.length ?? null,
     errCalc: weight.err_calc ?? null,
     errCons: weight.err_consensus ?? null,
+    doc: weight.doc && weight.doc.method !== "none" ? { w: weight.doc.w, method: weight.doc.method, nGws: weight.doc.gws?.length ?? null, errCalc: weight.doc.err_calc ?? null, errCons: weight.doc.err_consensus ?? null } : null,
     community: community ? communityPath : null,
     communityNote,
     top50: community?.top50 || null,
@@ -859,7 +861,7 @@ function mini(id){
 })();
 
 // the blend: the warning's second half, and calc against the consensus
-const wWord=()=>DB.method==='fixed'?'fixed until '+(DB.nGws!=null?'six gameweeks of actuals ('+DB.nGws+' so far)':'six gameweeks of actuals'):DB.method==='inverse-variance'?'measured: calc missed by '+f1(DB.errCalc)+', the consensus by '+f1(DB.errCons)+' points a player over the last '+DB.nGws+' gameweeks':DB.method==='override'?'set by hand for this page (--w)':'no weight doc yet';
+const wWord=()=>DB.method==='fixed'?'fixed until '+(DB.nGws!=null?'six gameweeks of actuals ('+DB.nGws+' so far)':'six gameweeks of actuals'):DB.method==='inverse-variance'?'measured: calc missed by '+f1(DB.errCalc)+', the consensus by '+f1(DB.errCons)+' points a player over the last '+DB.nGws+' gameweeks':DB.method==='override'?'set by hand for this page (--w)'+(DB.doc?'; the weight doc says '+DB.doc.w+(DB.doc.method==='inverse-variance'&&DB.doc.errCalc!=null?' (calc missed by '+f1(DB.doc.errCalc)+', the consensus by '+f1(DB.doc.errCons)+' over the last '+DB.doc.nGws+' gameweeks)':' ('+DB.doc.method+')'):''):'no weight doc yet';
 const stTxt=sts=>{const c={};const seen={};sts.forEach(s=>{const k=s.source+'|'+s.stance;if(seen[k])return;seen[k]=1;c[s.stance]=(c[s.stance]||0)+1;});return Object.keys(c).map(k=>k+' '+c[k]).join(', ');};
 function consLine(p){
   const d=p.dec;const pp=h('p','small');
