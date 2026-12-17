@@ -61,6 +61,14 @@ these loop-specific rules layered on top:
   apply and say explicitly which you are overriding and why. Read the previous
   gameweek's open comments too (`arcforge project memory comments gw/gw<N-1>.md --open
   --project {{PROJECT}}`): a comment Snorre left there is a constraint as well.
+- **His open inputs are live options** (Snorre, 2026-12-17: "Take notes of my questions as
+  my potential choices for evaluation against next gw"). Read the previous gameweek's
+  `### Your inputs` and the `## Inputs ledger` rows still RUNNING. Every input not taken,
+  with its window still open, is one of his potential choices this week: price its read
+  again on this week's blended number (the same players, or the best affordable one when
+  the read names a pick), as an option next to this week's transfer or chip, and say in
+  one line whether it wins now and by how much. It stays the original `I<n>` (the
+  post-mortem scores it over its window); a new entry only when he raises it again.
 - **Captaincy gets its own fixture-level model** (GW3 adjustment #2, +20 in its first
   outing). Never default to last week's captain.
 - **Minutes-audit every transfer target before form, xGI or DC** (GW4 adjustment #2).
