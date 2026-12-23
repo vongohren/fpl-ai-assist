@@ -227,7 +227,10 @@ function xpFix(e, opp, home, ps) {
   const pdc = pos === 1 ? 0 : Math.max(0.03, Math.min(0.8, 0.5 + (dc90 / THR[pos] - 1) * 1.5));
   const saves = pos === 1 ? 0.3 + 0.4 * la : 0;
   const bonus = 0.25 + 0.5 * (xg + xa) * m + (pos <= 2 ? 0.3 : 0) * pcs;
-  return { total: ps * (2 + att + cs + pen + 2 * pdc + saves + bonus), att: ps * att, pcs, ps };
+  // A booking is -1 (GW16 #2): the season's yellows per start. Capped at one, since a
+  // player booked mostly as a substitute can have more cards than starts.
+  const card = Math.min(1, (e.yellow_cards || 0) / Math.max(1, e.starts || 0));
+  return { total: ps * (2 + att + cs + pen + 2 * pdc + saves + bonus - card), att: ps * att, pcs, ps };
 }
 function calc(e) {
   const per = [];
@@ -1053,7 +1056,7 @@ function card(id){
 // method + table + footer
 (function(){
   const m=document.getElementById('method');
-  m.textContent='Per fixture: 2 points for starting, plus goals and assists from the player\'s xG and xA per 90 (shrunk halfway to the average for the position) scaled by how leaky the opponent is and home/away, plus clean-sheet points from a Poisson model of goals against (team xG against × opponent xG for), minus a goals-conceded penalty, plus defensive-contribution points from DC per 90 against the threshold, plus saves and a small bonus. All multiplied by the chance of starting: minutes so far, times the FPL flag, unless the research run overrode it from the news. Team strengths are underlying xG, not results, shrunk halfway to the league average. "Keeping the squad" picks the best legal XI and captain of the current fifteen on the same numbers. The blend: blended = (1 - w) × calc + w × consensus for this gameweek, where the consensus is the mean of the expected points other sites publish for it (calc alone where none does); over six gameweeks only this week\'s part is blended. w starts fixed and, after six gameweeks with actual points, is set by which of the two predicted better: w = err_calc² / (err_calc² + err_consensus²), err the mean absolute error over the last six (scripts/gw-loop/calibrate.mjs).';
+  m.textContent='Per fixture: 2 points for starting, plus goals and assists from the player\'s xG and xA per 90 (shrunk halfway to the average for the position) scaled by how leaky the opponent is and home/away, plus clean-sheet points from a Poisson model of goals against (team xG against × opponent xG for), minus a goals-conceded penalty, plus defensive-contribution points from DC per 90 against the threshold, plus saves and a small bonus, minus a point for the chance of a booking (yellow cards per start this season; the ban that can follow is not priced). All multiplied by the chance of starting: minutes so far, times the FPL flag, unless the research run overrode it from the news. Team strengths are underlying xG, not results, shrunk halfway to the league average. "Keeping the squad" picks the best legal XI and captain of the current fifteen on the same numbers. The blend: blended = (1 - w) × calc + w × consensus for this gameweek, where the consensus is the mean of the expected points other sites publish for it (calc alone where none does); over six gameweeks only this week\'s part is blended. w starts fixed and, after six gameweeks with actual points, is set by which of the two predicted better: w = err_calc² / (err_calc² + err_consensus²), err the mean absolute error over the last six (scripts/gw-loop/calibrate.mjs).';
   const t=document.getElementById('tbl');
   const row=(cells,th)=>{const tr=h('tr');cells.forEach((c,i)=>tr.appendChild(h(th?'th':'td',i>2?'n':null,String(c))));t.appendChild(tr);};
   row(['Player','Status','GW'+D.gw,'Pts','Form','Min','xGI/90','Calc GW','Cons GW','Blend GW','Calc '+D.horizon,'Blend '+D.horizon],true);
