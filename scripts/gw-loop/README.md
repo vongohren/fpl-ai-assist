@@ -236,6 +236,7 @@ halfway to the positional mean, team strength from underlying xG for and against
 (shrunk halfway to the league mean), Poisson clean sheets, DC-threshold odds, times
 the chance of starting (minutes × FPL flag, or the agent's `avail` override). They
 are labelled `calc` everywhere they appear.
+Since GW17 (GW16 #2) each fixture also takes off the chance of a booking, yellow cards per start capped at one.
 
 ```bash
 node scripts/gw-loop/proposal-page.mjs --gw 6                     # writes /tmp/fpl-gw6-proposal.html
