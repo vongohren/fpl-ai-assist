@@ -164,7 +164,10 @@ const current = [...squad.filter((id) => !ins.has(id)), ...outs];
 for (const id of [...squad, ...outs]) if (!el[id]) throw new Error(`element ${id} not in bootstrap`);
 
 // ---- the calculation (GW3 model, as used in the GW6 research run) ----------
-const finished = fixturesAll.filter((f) => f.finished);
+// finished_provisional too: while a gameweek is being played the players' minutes and xG are
+// already in bootstrap, but `finished` stays false until FPL confirms the bonus. Counting only
+// `finished` would divide seventeen games of xG by sixteen.
+const finished = fixturesAll.filter((f) => f.finished || f.finished_provisional);
 const games = Object.fromEntries(boot.teams.map((t) => [t.id, 0]));
 for (const f of finished) {
   games[f.team_h]++;
@@ -806,11 +809,12 @@ const chipName={wildcard:'Wildcard',freehit:'Free Hit',bboost:'Bench Boost','3xc
   const row=(dt,val,rn,isCalc)=>{const d=h('div');const t=h('dt',null,dt);if(isCalc)t.appendChild(blendTag());d.appendChild(t);d.appendChild(h('dd',/^[\d.£m ·+-]+$/.test(val)?'num':'v',val));const r=h('dd','rn');if(typeof rn==='string')r.textContent=rn;else r.append.apply(r,rn);d.appendChild(r);R.appendChild(d);};
   const delta=d=>chip(d>0?'ok':d<0?'fault':'idle',sign(f1(d)));
   const left=D.chipsLeft?(D.chipsLeft.length?'Left: '+D.chipsLeft.map(c=>(chipName[c.name]||c.name)+(c.plan?' (plan '+c.plan+')':'')+', until GW'+c.stop).join('; '):'No chips left in this set')+(D.chipsPlayed&&D.chipsPlayed.length?'. Played: '+D.chipsPlayed.map(c=>(chipName[c.name]||c.name)+' GW'+c.gws.join(', GW')).join(', '):'')+(D.chipNote?'. '+D.chipNote:''):'';
-  row('Chip',D.chip?chipName[D.chip]||D.chip:'None',(D.chip==='wildcard'?'Unlimited free transfers this week. ':'')+left);
+  row('Chip',D.chip?chipName[D.chip]||D.chip:'None',(D.chip==='wildcard'?'Unlimited free transfers this week. ':D.chip==='freehit'?'One week only: the squad goes back to the one before after GW'+D.gw+', and the free transfers are kept. ':'')+left);
   row('Transfers',String(D.transfers.length),(D.hit?'-'+D.hit+' hit':'no hit')+' · £'+f1(D.priceOut)+'m out, £'+f1(D.priceIn)+'m in at today\'s prices'+(D.bankAfter!=null?' · £'+D.bankAfter+'m left':''));
   row('Captain',P[D.captain]?P[D.captain].name:'?','Vice '+(P[D.vice]?P[D.vice].name:'?'));
   if(C.keepGw!=null){const d=C.propGw-C.keepGw;row('GW'+D.gw+' XI points',f1(C.propGw),[delta(d),'vs keeping the squad ('+f1(C.keepGw)+', '+C.keepShape+', C '+C.keepCap+')'],true);}
-  if(C.prop6!=null&&C.keep6!=null){const d=C.prop6-C.keep6;row('Next '+D.horizon+' GWs',f1(C.prop6),[delta(d),'vs keeping the squad ('+f1(C.keep6)+')'],true);}
+  // a Free Hit squad lives one week, so its six-week total compares nothing
+  if(D.chip!=='freehit'&&C.prop6!=null&&C.keep6!=null){const d=C.prop6-C.keep6;row('Next '+D.horizon+' GWs',f1(C.prop6),[delta(d),'vs keeping the squad ('+f1(C.keep6)+')'],true);}
   const A=D.armband;
   if(A){
     let rn='';
@@ -866,8 +870,9 @@ function mini(id){
 (function(){
   const T=D.transfers;const w=document.getElementById('transfers');
   document.getElementById('tr-h').textContent=T.length?('Transfers: '+T.length+' out, '+T.length+' in'):'Transfers: none';
-  const d6=T.reduce((s,t)=>s+P[t.in].dec.blended_six-P[t.out].dec.blended_six,0);
-  document.getElementById('tr-lede').textContent=T.length?('Out on the left, in on the right. Together the incoming players add '+sign(f1(d6))+' blended points over the next '+D.horizon+' gameweeks.'):'Roll the free transfer.';
+  const oneWeek=D.chip==='freehit',k6=oneWeek?'blended':'blended_six';
+  const d6=T.reduce((s,t)=>s+P[t.in].dec[k6]-P[t.out].dec[k6],0);
+  document.getElementById('tr-lede').textContent=T.length?('Out on the left, in on the right. Together the incoming players add '+sign(f1(d6))+' blended points '+(oneWeek?'in GW'+D.gw+', player for player. It is a Free Hit: they are ours for this gameweek only.':'over the next '+D.horizon+' gameweeks.')):'Roll the free transfer.';
   T.forEach(t=>{const r=h('div','tr');r.appendChild(mini(t.out));r.appendChild(h('div','arrow','→'));r.appendChild(mini(t.in));w.appendChild(r);});
   const kept=[...D.xi,...D.bench].filter(id=>P[id].role==='kept');
   document.getElementById('kept-h').textContent='Kept ('+kept.length+')';
