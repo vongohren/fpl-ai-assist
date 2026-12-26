@@ -237,6 +237,12 @@ halfway to the positional mean, team strength from underlying xG for and against
 the chance of starting (minutes × FPL flag, or the agent's `avail` override). They
 are labelled `calc` everywhere they appear.
 Since GW17 (GW16 #2) each fixture also takes off the chance of a booking, yellow cards per start capped at one.
+Since GW18 a match counts as played once it is `finished_provisional`: research often runs while the previous
+gameweek is still on, when the players' minutes and xG already hold the match but `finished` is still false.
+A match being played at that moment is still half counted, so read the numbers between kickoffs.
+
+With `"chip": "freehit"` the page compares this gameweek only: the "Next 6 GWs" row is left out (the squad lives one
+week), the transfers are summed on this gameweek's blend, and the Chip row says the old squad comes back.
 
 ```bash
 node scripts/gw-loop/proposal-page.mjs --gw 6                     # writes /tmp/fpl-gw6-proposal.html
