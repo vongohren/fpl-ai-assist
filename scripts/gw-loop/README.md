@@ -102,7 +102,7 @@ for GW N (calc alone where no site projects the player), and `blended_six` = the
 only GW N's part blended. The page ranks and picks on the blended number everywhere (XI vs keeping
 the squad, the six-week comparison, the transfers line, the armband with GW6's 0.5 rule against the
 field's captain, shown as "Armband on the blend"), shows calc / consensus / blend side by side in
-"Calc against the consensus", and lists under **"The crowd says"** every pick most stance sources
+"Calc against the consensus" (the list is folded behind "Show the list (N players)": it holds every player a site projects), and lists under **"The crowd says"** every pick most stance sources
 are against (two thirds, i.e. max(2, ⌈2N/3⌉) of the N sources that published: sell/avoid on a player we keep or
 buy, captain on someone other than ours). It writes each player's `decision` block back into the
 doc; `--publish` (or `--put`) also puts the doc on huddle. It does not link the visual.
@@ -242,7 +242,7 @@ gameweek is still on, when the players' minutes and xG already hold the match bu
 A match being played at that moment is still half counted, so read the numbers between kickoffs.
 
 With `"chip": "freehit"` the page compares this gameweek only: the "Next 6 GWs" row is left out (the squad lives one
-week), the transfers are summed on this gameweek's blend, and the Chip row says the old squad comes back.
+week), the transfers are summed on this gameweek's blend, the transfer tiles show this gameweek only, and the Chip row says the old squad comes back.
 
 ```bash
 node scripts/gw-loop/proposal-page.mjs --gw 6                     # writes /tmp/fpl-gw6-proposal.html
