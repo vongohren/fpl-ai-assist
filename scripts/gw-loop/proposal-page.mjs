@@ -654,6 +654,10 @@ details.pc>summary{list-style:none;cursor:pointer;min-height:var(--row);padding:
 details.pc>summary::-webkit-details-marker{display:none}
 details.pc>summary .glyph{color:var(--text-muted);transition:transform .15s var(--ease)}
 details.pc[open]>summary .glyph{transform:rotate(180deg)}
+#cons-fold>summary{list-style:none;min-height:var(--row);display:flex;gap:8px;align-items:center;color:var(--text);font-weight:600}
+#cons-fold>summary::-webkit-details-marker{display:none}
+#cons-fold>summary .glyph{transition:transform .15s var(--ease)}
+#cons-fold[open]>summary .glyph{transform:rotate(180deg)}
 .sumname{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .sumname .t{font-weight:700;line-height:1.3}
 .sumname .t .tag,.sumname .t .st{margin-left:4px}
@@ -707,8 +711,8 @@ ${brandSprite(["g-ok", "g-fault", "g-heal", "g-idle", "a-copy", "a-arrow-up-righ
 <section id="consensus">
   <h2>Calc against the consensus</h2>
   <p class="cap" id="cons-lede"></p>
-  <div class="tablewrap"><table class="tbl" id="cons-tbl"></table></div>
-  <p class="small" id="cons-note"></p>
+  <details class="tv" id="cons-fold"><summary><span id="cons-sum">Show the list</span><svg class="glyph" aria-hidden="true"><use href="#a-caret-down"/></svg></summary><div class="tablewrap"><table class="tbl" id="cons-tbl"></table></div>
+  <p class="small" id="cons-note"></p></details>
 </section>
 
 <section>
@@ -862,7 +866,7 @@ function mini(id){
   const pr=D.prices[id];
   b.appendChild(h('span','m',p.team+' '+p.pos+' · £'+p.price+'m'+(pr&&pr.trend!=='flat'?' '+(pr.trend==='rising'?'↑ rising':'↓ falling'):'')+' · '+p.own+'% owned'));
   b.appendChild(h('span','num',p.total+' pts · form '+p.form+' · '+p.minutes+' min'));
-  const c=h('span','m');c.appendChild(h('span','num',f1(p.dec.blended)));c.append(' this GW · ');c.appendChild(h('span','num',f1(p.dec.blended_six)));c.append(' in '+D.horizon+' GWs ');c.appendChild(blendTag());b.appendChild(c);
+  const c=h('span','m');c.appendChild(h('span','num',f1(p.dec.blended)));c.append(' this GW ');if(D.chip!=='freehit'){c.append('· ');c.appendChild(h('span','num',f1(p.dec.blended_six)));c.append(' in '+D.horizon+' GWs ');}c.appendChild(blendTag());b.appendChild(c);
   const c2=h('span','m');c2.append('calc '+f1(p.calc.gw)+(p.dec.consensus!=null?' · consensus '+f1(p.dec.consensus):' · no consensus'));b.appendChild(c2);
   b.addEventListener('click',()=>openCard(id));
   return b;
@@ -898,13 +902,14 @@ function consLine(p){
   const bw=document.getElementById('blend-warn');
   bw.append('The ');bw.appendChild(blendTag());bw.append(' number mixes the calc with what other sites project for this gameweek (the consensus) at w '+DB.w+' ('+wWord()+'). It is not a forecast either; it is the number this page ranks and picks on.');
   const L=document.getElementById('cons-lede');
-  if(!DB.community){L.textContent='No community doc for this gameweek ('+DB.communityNote+'), so every blended number is the calc.';document.getElementById('cons-tbl').style.display='none';}
+  if(!DB.community){L.textContent='No community doc for this gameweek ('+DB.communityNote+'), so every blended number is the calc.';document.getElementById('cons-fold').style.display='none';}
   else L.textContent=DB.nCons+' players have a consensus this week, from '+(DB.consSources.join(', ')||'no source')+'. w = '+DB.w+', '+wWord()+(DB.from&&DB.method!=='override'?' (from '+DB.from+')':'')+'. '+(DB.nStanceSrc?DB.nStanceSrc+' stance sources; '+DB.crowdBar+' or more against a pick puts it under "the crowd says".':'No stance records this week.');
   if(!DB.community)return;
   const t=document.getElementById('cons-tbl');
   const tr=h('tr');['Player','Calc','Cons','Blend','Top 50','Stances'].forEach((c,i)=>tr.appendChild(h('th',i>0&&i<5?'n':null,c)));t.appendChild(tr);
   const rows=[...D.xi,...D.bench,...D.outs].map(id=>({id,p:P[id],role:P[id].role})).concat(DB.others.map(o=>({id:o.id,p:o,role:'cand'})));
   rows.sort((a,b)=>b.p.dec.blended-a.p.dec.blended);
+  document.getElementById('cons-sum').textContent='Show the list ('+rows.length+' players)';
   rows.forEach(r=>{const p=r.p;const x=h('tr');const nm=h('td');nm.appendChild(h('b',null,p.name));
     if(r.role==='cand')nm.append(' ',h('span','tag kept','NOT OWNED'));else{if(r.role!=='kept')nm.append(' ',roleTag(p));if(p.captain)nm.append(' ',h('span','tag c','C'));}
     nm.appendChild(h('div','meta',p.team+' '+p.pos+' · £'+p.price+'m'));x.appendChild(nm);
