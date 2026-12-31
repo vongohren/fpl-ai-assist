@@ -226,13 +226,17 @@ const since = (id, from, to = GW) => {
 };
 // A bought player who was sold again later only counts while we held him.
 const ordered = transfers.filter((t) => t.event <= GW).sort((a, b) => a.event - b.event || a.time.localeCompare(b.time));
+// A Free Hit's swaps last one gameweek and then the old fifteen is back: they end in
+// their own week, and they never count as selling a player we had bought before.
+const isFreeHit = (g) => (history.chips || []).some((c) => c.event === g && c.name === "freehit");
 const heldTo = (t) => {
-  const later = ordered.find((x) => x.element_out === t.element_in && x.event > t.event);
+  if (isFreeHit(t.event)) return t.event;
+  const later = ordered.find((x) => x.element_out === t.element_in && x.event > t.event && !isFreeHit(x.event));
   return later ? later.event - 1 : GW;
 };
 const moves = ordered.map((t) => {
   const to = heldTo(t);
-  return { gw: t.event, out: el[t.element_out]?.web_name, in: el[t.element_in]?.web_name, soldOn: to < GW ? to + 1 : null, outGw: ptsByGw[GW][t.element_out] ?? 0, inGw: ptsByGw[GW][t.element_in] ?? 0, outSince: since(t.element_out, t.event, to), inSince: since(t.element_in, t.event, to) };
+  return { gw: t.event, out: el[t.element_out]?.web_name, in: el[t.element_in]?.web_name, soldOn: to < GW && !isFreeHit(t.event) ? to + 1 : null, freeHit: isFreeHit(t.event), outGw: ptsByGw[GW][t.element_out] ?? 0, inGw: ptsByGw[GW][t.element_in] ?? 0, outSince: since(t.element_out, t.event, to), inSince: since(t.element_in, t.event, to) };
 });
 const hits = season.reduce((a, h) => a + (h.event_transfers_cost || 0), 0);
 const chipOf = (g) => (history.chips || []).find((c) => c.event === g)?.name || null;
@@ -620,7 +624,7 @@ document.getElementById('us-name').textContent=D.entryName;
   const ta=document.getElementById('market-all');
   const hr=h('tr');['GW','Sold → bought','Sold','Bought','Net'].forEach((c,i)=>hr.appendChild(h('th',i>=2?'n':null,c)));ta.appendChild(h('thead')).appendChild(hr);
   const tb=h('tbody');ta.appendChild(tb);let a=0,b=0;
-  K.all.forEach(m=>{a+=m.outSince;b+=m.inSince;const tr=h('tr');tr.appendChild(h('td','n',String(m.gw)));tr.appendChild(h('td',null,m.out+' → '+m.in+(m.soldOn?' (sold GW'+m.soldOn+')':'')));tr.appendChild(h('td','n',String(m.outSince)));tr.appendChild(h('td','n',String(m.inSince)));
+  K.all.forEach(m=>{a+=m.outSince;b+=m.inSince;const tr=h('tr');tr.appendChild(h('td','n',String(m.gw)));tr.appendChild(h('td',null,m.out+' → '+m.in+(m.freeHit?' (Free Hit, one week)':m.soldOn?' (sold GW'+m.soldOn+')':'')));tr.appendChild(h('td','n',String(m.outSince)));tr.appendChild(h('td','n',String(m.inSince)));
     const d=m.inSince-m.outSince;const td=h('td','n');td.appendChild(chip(d>0?'paid':d<0?'cost':'level',sign(d)));tr.appendChild(td);tb.appendChild(tr);});
   const tr=h('tr');tr.appendChild(h('td','sum',''));tr.appendChild(h('td','sum','Season'+(K.hits?', after '+K.hits+' in hits':'')));tr.appendChild(h('td','n sum',String(a)));tr.appendChild(h('td','n sum',String(b)));
   const d=b-a-K.hits;const td=h('td','n sum');td.appendChild(chip(d>0?'paid':d<0?'cost':'level',sign(d)));tr.appendChild(td);tb.appendChild(tr);
