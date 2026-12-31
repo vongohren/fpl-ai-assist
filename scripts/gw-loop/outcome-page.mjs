@@ -19,12 +19,15 @@
 //     calibrate.mjs has filled the actuals; hidden when there is no such doc)
 //   points against the average + overall rank
 //   the armband ledger (our captain x2 vs the field's captain x2, cumulative)
+//   what other teams would have scored (the `### Other teams, scored` table in
+//     gw<N>.md; hidden without one)
 //   the flags (parsed from `### Flag outcomes` in gw<N>.md, grouped by the
 //     (+N) / (-N) / (=) / (?) read the post-mortem puts in front of each)
 //   your calls against the data (parsed from `### Your inputs, evaluated` in
 //     gw<N>.md, same line format as the flags, but the read is Snorre's idea
 //     minus the data's call: (+N) he was right, (-N) the data was; plus the
-//     season's cumulative from the last row of `## Inputs ledger`)
+//     season's cumulative from the last row of `## Inputs ledger`, and each
+//     input's week-by-week trail from the ledgers of the logs so far)
 //   a table view of everything above
 //
 // Add a section here when we add one to the process; do not improvise per week.
@@ -327,7 +330,7 @@ function resolvedItems(text, heading) {
     }
     const bold = m[1].replace(/\.$/, "");
     const i = bold.lastIndexOf(": ");
-    const flag = i > 0 ? bold.slice(0, i) : bold;
+    const flag = (i > 0 ? bold.slice(0, i) : bold).replace(/`/g, "");
     const verdict = i > 0 ? sentence(bold.slice(i + 2)) : "";
     const rest = m[2].replace(/\*\*|`/g, "");
     const note = (rest.match(/^.*?[.!?](?=\s|$)/) || [rest])[0].trim();
@@ -351,6 +354,46 @@ const inputsCum = (() => {
   return m ? { value: m[0].replace("−", "-"), n: resolved.length, gws: new Set(resolved.map((l) => Number(l.split("|")[1]))).size } : null;
 })();
 
+// Where each input stands, week by week: the `## Inputs ledger` of every log up to
+// this one says "running, +16 after GW17 (to GW21)", or a number once it is closed.
+const ledgerRows = (text) =>
+  (text.split(/^## Inputs ledger/m)[1] || "").split(/^(?:---|## )/m)[0].split("\n").filter((l) => /^\|\s*\d+\s*\|/.test(l)).map((l) => {
+    const c = l.split("|").map((x) => x.replace(/\*|`/g, "").replace(/−/g, "-").trim());
+    const run = c[6].match(/^running, ([+-]?\d+) after/);
+    const done = c[6].match(/^[+-]?\d+/);
+    return { gw: Number(c[1]), id: (c[2].match(/^I\d+/) || [])[0], open: /^running/.test(c[6]), starts: Number((c[6].match(/starts GW(\d+)/) || [])[1]) || null, to: Number((c[6].match(/to GW(\d+)/) || [])[1]) || null, total: run ? Number(run[1]) : done ? Number(done[0]) : null };
+  });
+const ledgerByGw = {};
+for (let g = 1; g <= GW; g++) {
+  try {
+    ledgerByGw[g] = ledgerRows(g === GW ? docText : fs.readFileSync(path.join(REPO, "docs", "gw-decisions", SEASON, `gw${g}.md`), "utf8"));
+  } catch {
+    ledgerByGw[g] = [];
+  }
+}
+for (const f of inputs) {
+  const id = (f.flag.match(/^I\d+/) || [])[0];
+  const now = id && ledgerByGw[GW].filter((r) => r.id === id).pop();
+  if (!now) continue;
+  const weeks = [];
+  let before = 0;
+  for (let g = now.gw; g <= GW; g++) {
+    const r = ledgerByGw[g].find((x) => x.id === id && x.gw === now.gw);
+    if (r?.total == null) continue;
+    weeks.push({ gw: g, d: r.total - before });
+    before = r.total;
+  }
+  f.track = { from: now.starts || now.gw, to: now.to, open: now.open, total: now.total, weeks };
+}
+
+// Whole teams we could have played, from the doc's `### Other teams, scored` table.
+const others = (docText.split(/^### Other teams, scored/m)[1] || "")
+  .split(/^(?:---|#{2,3} )/m)[0]
+  .split("\n")
+  .map((l) => l.match(/^\|\s*(.+?)\s*\|\s*(-?\d+)\s*\|/))
+  .filter(Boolean)
+  .map((m) => ({ n: m[1].replace(/\*|`/g, ""), pts: Number(m[2]) }));
+
 // Calc against consensus against actual: every player the proposal scored (the
 // decision block) that has a consensus and, after calibrate.mjs, an actual.
 let cva = null;
@@ -364,7 +407,8 @@ let cva = null;
   if (rows.length) {
     const mae = (k) => Math.round((rows.reduce((s, r) => s + Math.abs(r[k] - r.actual), 0) / rows.length) * 100) / 100;
     const wt = readWeight();
-    cva = { rows, errCalc: mae("calc"), errCons: mae("cons"), errBlend: mae("blend"), w: rows[0].w, weight: { w: wt.w, method: wt.method, gws: wt.gws || [], errCalc: wt.err_calc ?? null, errCons: wt.err_consensus ?? null, n: wt.n_player_weeks ?? 0 } };
+    const sites = [...new Set(Object.values(cdoc.players).flatMap((p) => (p.consensus?.projections || []).map((x) => x.source)))];
+    cva = { rows, sites, errCalc: mae("calc"), errCons: mae("cons"), errBlend: mae("blend"), w: rows[0].w, weight: { w: wt.w, method: wt.method, gws: wt.gws || [], errCalc: wt.err_calc ?? null, errCons: wt.err_consensus ?? null, n: wt.n_player_weeks ?? 0 } };
   }
 }
 
@@ -400,6 +444,7 @@ const data = {
   field,
   market,
   flags,
+  others,
   inputs,
   inputsCum,
   cva,
@@ -496,6 +541,12 @@ ${brandSprite(["g-ok", "g-fault", "g-info", "g-idle"])}
   <p class="cap" id="armband-lede"></p>
   <div class="legend"><span><i style="background:var(--series-1)"></i>Swing for us</span><span><i style="background:var(--series-5)"></i>Swing against</span><span><i style="background:var(--text)"></i>Cumulative</span></div>
   <div class="chartbox"><svg class="chart" id="armband" role="img" aria-label="Captain swing against the field's captain, by gameweek"></svg></div>
+</section>
+
+<section id="others-sec">
+  <h2>What other teams would have scored</h2>
+  <p class="cap" id="others-lede"></p>
+  <div class="tablewrap"><table class="tbl" id="others"></table></div>
 </section>
 
 <section>
@@ -716,6 +767,15 @@ document.getElementById('us-name').textContent=D.entryName;
   txt(svg,xs(A.length-1)+14,ys(last.cum),sign(last.cum)+' cum.','lab');
 })();
 
+// whole teams we could have played, best first, ours and the average among them
+(function(){
+  if(!D.others.length){document.getElementById('others-sec').style.display='none';return;}
+  const rows=[...D.others,{n:'What we played',pts:H.points,us:true},{n:'The average manager',pts:H.avg}].sort((a,b)=>b.pts-a.pts||(b.us?1:0)-(a.us?1:0));
+  document.getElementById('others-lede').textContent='The whole swing in one place. The last column is that team against ours: plus means it would have scored more.';
+  const t=document.getElementById('others');const hr=h('tr');['Team','Points','Against ours'].forEach((c,i)=>hr.appendChild(h('th',i?'n':null,c)));t.appendChild(hr);
+  rows.forEach(r=>{const tr=h('tr');const nm=h('td');nm.appendChild(h(r.us?'b':'span',null,r.n));tr.appendChild(nm);const p=h('td','n');p.appendChild(h(r.us?'b':'span',null,String(r.pts)));tr.appendChild(p);tr.appendChild(h('td','n',r.us?'':sign(r.pts-H.points)));t.appendChild(tr);});
+})();
+
 // flags: grouped by the read, cost first
 (function(){
   const ul=document.getElementById('flags'), F=D.flags;
@@ -724,7 +784,7 @@ document.getElementById('us-name').textContent=D.entryName;
   const word={cost:'cost us',paid:'paid us',level:'level',open:'still open'};
   const order=['cost','paid','level','open',null];
   const counts=order.filter(Boolean).map(k=>[k,F.filter(f=>f.read===k).length]).filter(([,n])=>n);
-  document.getElementById('flags-lede').textContent=counts.length?counts.map(([k,n])=>n+' '+word[k]).join(' · ')+'. Each one is a call we made before the deadline, scored against what happened.':'Every watch flag from the decision log, resolved.';
+  document.getElementById('flags-lede').textContent=counts.length?counts.map(([k,n])=>n+' '+word[k]).join(' · ')+'. Each one is a question we wrote in the decision log before the deadline, answered with what happened. "Still open" ones need more gameweeks. Several look at the same points, so they do not add up to a total'+(D.others.length?': the table above does that.':'.')+(D.cva?' "Calc" is our own model; "consensus" is the points projections published on the web ('+D.cva.sites.join(', ')+').':''):'Every watch flag from the decision log, resolved.';
   order.forEach(k=>F.filter(f=>f.read===k).forEach(f=>{
     const li=h('li','row'); li.appendChild(chip(f.read,(f.num?f.num+' ':'')+(word[f.read]||'unmarked')));
     const m=h('div','row-main'); m.appendChild(h('span','row-t',f.flag)); if(f.verdict) m.appendChild(h('span',null,f.verdict+'.'));
@@ -738,13 +798,18 @@ document.getElementById('us-name').textContent=D.entryName;
   const word={paid:'you were right',cost:'data was right',level:'level',open:'still running'};
   const order=['paid','cost','level','open',null];
   const counts=order.filter(Boolean).map(k=>[k,I.filter(f=>f.read===k).length]).filter(([,n])=>n);
-  document.getElementById('inputs-h').textContent=I.length===1?'Your call against the data':'Your '+(I.length||'')+' calls against the data';
+  const nOpen=I.filter(f=>f.read==='open').length;
+  document.getElementById('inputs-h').textContent='Your calls against the data'+(I.length?': '+[I.length-nOpen?(I.length-nOpen)+' closed':'',nOpen?nOpen+' running':''].filter(Boolean).join(', '):'');
+  const track=t=>{
+    if(!t.open) return 'Closed. '+(t.weeks.length<2?'It was about GW'+D.gw+' only.':'Week by week: '+t.weeks.map(w=>'GW'+w.gw+' '+sign(w.d)).join(' · ')+'.');
+    if(t.from>D.gw) return 'Not started: it counts from GW'+t.from+' to GW'+t.to+'.';
+    return 'Week '+(D.gw-t.from+1)+' of '+(t.to-t.from+1)+', closes after GW'+t.to+'. So far: '+t.weeks.map(w=>'GW'+w.gw+' '+sign(w.d)).join(' · ')+'.';};
   const season=cum?' Season so far: '+cum.value+' points for your ideas over '+cum.n+' input'+(cum.n===1?'':'s')+' ('+cum.gws+' GW'+(cum.gws===1?'':'s')+').':'';
   document.getElementById('inputs-lede').textContent=(counts.length?counts.map(([k,n])=>n+' '+word[k]).join(' · ')+'. ':'')+'Each is a suggestion you made, priced before kickoff against what the data played; the number is your idea minus the data\'s call.'+season;
   order.forEach(k=>I.filter(f=>f.read===k).forEach(f=>{
-    const li=h('li','row'); li.appendChild(chip(f.read,(f.num?f.num+' ':'')+(word[f.read]||'unmarked')));
+    const li=h('li','row'); const T=f.track; li.appendChild(chip(f.read,T&&T.open&&T.total!=null?sign(T.total)+' so far':(f.num?f.num+' ':'')+(word[f.read]||'unmarked')));
     const m=h('div','row-main'); m.appendChild(h('span','row-t',f.flag)); if(f.verdict) m.appendChild(h('span',null,f.verdict+'.'));
-    if(f.note) m.appendChild(h('span','row-m',f.note)); li.appendChild(m); ul.appendChild(li);}));
+    if(f.note) m.appendChild(h('span','row-m',f.note)); if(T) m.appendChild(h('span','row-m',track(T))); li.appendChild(m); ul.appendChild(li);}));
 })();
 
 // calc against consensus against actual

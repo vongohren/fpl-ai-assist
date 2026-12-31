@@ -264,9 +264,12 @@ points, by player and by club), **bought against sold** (this week's transfers a
 pairs them, and every transfer of the season with the points each side scored while we
 held the buy), who scored it (all 15 picks, captain doubled, bench not counted), points
 vs average and overall rank, the armband ledger (rebuilt from the API: the pick carrying
-the multiplier vs `most_captained`), the flags (parsed from `### Flag outcomes` in
+the multiplier vs `most_captained`), **what other teams would have scored** (the
+`### Other teams, scored` table in `gw<N>.md`, against ours and the average; hidden without
+one), the flags (parsed from `### Flag outcomes` in
 `gw<N>.md` and grouped by their `(+N)` / `(-N)` / `(=)` / `(?)` read, so run it after
-the doc is written), and a table view. Phone-first, dark mode, tooltips, self-contained.
+the doc is written), Snorre's calls against the data with each input's week-by-week trail
+(from the `## Inputs ledger` of every log so far), and a table view. Phone-first, dark mode, tooltips, self-contained.
 
 ```bash
 node scripts/gw-loop/outcome-page.mjs --gw 5              # writes /tmp/fpl-gw5-outcome.html, prints the path

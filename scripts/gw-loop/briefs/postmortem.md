@@ -46,6 +46,17 @@ section:
    one renders as "unmarked" and the human cannot tell whether it went for or against. If the lock phase added deviation flags
    (human overrode the proposal), price each one: what the proposal would have
    returned against what the decision returned.
+   Snorre reads these on the page without the log beside him, and the page shows the flag, the
+   verdict and the **first sentence** after it. So that sentence is plain words: what the
+   number means, not a formula. The armband's read is the extra points only (captain's points
+   minus the alternative's, both are in the team anyway), and the sentence says so. The running
+   totals are "Earlier choices, counted every week until they close".
+   Right **above** `### Flag outcomes` goes **`### Other teams, scored`**: a table
+   `| Team | Points |` with every whole team the log priced and did not play (the first
+   proposal, the zero-transfer team, the saved team, each input's alternatives, the other
+   captain, the other chip order) and the best eleven in hindsight, marked "(hindsight)". Real
+   totals, hit and armband included. The page adds our team and the average, and shows each
+   one against ours: it is the total comparison, since the flags overlap and do not add up.
 3. **`### Your inputs, evaluated`** (after `### Flag outcomes`): score every `I<n>` in
    `### Your inputs` of the Proposal, plus any input from an earlier gameweek whose window
    is still open (read the previous docs' `## Inputs ledger`). This is the reflection on
@@ -66,6 +77,9 @@ section:
    copied, plus one row per input resolved or still running this week:
    `| GW | Input | Taken | Your idea | The data's call | Your idea − played | Cumulative |`.
    The cumulative is the season's sum of resolved inputs (running ones count once closed).
+   A running row reads exactly `running, +16 after GW17 (to GW21)` (or `running, starts GW19 (to
+   GW22)`) and keeps the total since its first week: the page builds each input's week-by-week
+   trail from these rows in the logs so far.
    No inputs this week: copy the table and say "no inputs in GW{{GW}}" in one line.
 4. **Armband ledger**: fill the GW{{GW}} row (our captain's points and x2, the field's
    captain's points and x2, the swing, the cumulative).
@@ -110,8 +124,8 @@ section:
    A finding is fixed in `outcome-page.mjs`, never by hand in the HTML.
 
    It is deterministic and renders the same view every gameweek (hero, mini-leagues,
-   who scored it, points vs average, rank, armband ledger, flags, your calls against the
-   data, table view). The last one reads `### Your inputs, evaluated` and the cumulative
+   who scored it, points vs average, rank, armband ledger, other teams, flags, your calls
+   against the data with each one's week-by-week trail, table view). The last one reads `### Your inputs, evaluated` and the cumulative
    from `## Inputs ledger`; it is hidden in a gameweek with neither. Do
    **not** hand-build a page, add sections or restyle it; if the view needs a new
    section, that is a change to `outcome-page.mjs` in the same PR, not a one-off. It
