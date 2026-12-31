@@ -377,22 +377,26 @@ for (const f of inputs) {
   if (!now) continue;
   const weeks = [];
   let before = 0;
+  // "starts GW19" is only in the rows written before the window opens; once the input
+  // runs, the row says "running, +N after GW19", so the start comes from an earlier log.
+  let starts = null;
   for (let g = now.gw; g <= GW; g++) {
     const r = ledgerByGw[g].find((x) => x.id === id && x.gw === now.gw);
+    starts ??= r?.starts ?? null;
     if (r?.total == null) continue;
     weeks.push({ gw: g, d: r.total - before });
     before = r.total;
   }
-  f.track = { from: now.starts || now.gw, to: now.to, open: now.open, total: now.total, weeks };
+  f.track = { from: starts || now.gw, to: now.to, open: now.open, total: now.total, weeks };
 }
 
 // Whole teams we could have played, from the doc's `### Other teams, scored` table.
 const others = (docText.split(/^### Other teams, scored/m)[1] || "")
   .split(/^(?:---|#{2,3} )/m)[0]
   .split("\n")
-  .map((l) => l.match(/^\|\s*(.+?)\s*\|\s*(-?\d+)\s*\|/))
+  .map((l) => l.replace(/\*|`/g, "").replace(/−/g, "-").match(/^\|\s*(.+?)\s*\|\s*([+-]?\d+)\s*\|/))
   .filter(Boolean)
-  .map((m) => ({ n: m[1].replace(/\*|`/g, ""), pts: Number(m[2]) }));
+  .map((m) => ({ n: m[1], pts: Number(m[2]) }));
 
 // Calc against consensus against actual: every player the proposal scored (the
 // decision block) that has a consensus and, after calibrate.mjs, an actual.
